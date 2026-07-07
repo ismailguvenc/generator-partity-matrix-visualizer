@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Generator &amp; Parity Check Matrix Visualizer — ECE 420</title>
+<style>
+  :root{
+    --bg:#0f1216; --panel:#171b21; --panel2:#1d2229; --border:#2a3038;
+    --text:#e8eaed; --muted:#9aa4af; --accent:#cc0000; --accent2:#ff4d4d;
+    --good:#2fb872; --warn:#e8a33d; --water:#3aa0ff; --water-dark:#1c6fbf;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{background:linear-gradient(180deg,#0b0d10,#12151a 400px); color:var(--text);
+    font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif; min-height:100vh;}
+  header{padding:18px 28px 14px; border-bottom:1px solid var(--border); display:flex; align-items:flex-start; justify-content:space-between; gap:14px; flex-wrap:wrap;}
+  .header-main{display:flex; flex-direction:column; gap:4px;}
+  header h1{font-size:20px; margin:0; letter-spacing:.2px;}
+  header .accent{color:var(--accent2);}
+  header .sub{color:var(--muted); font-size:13px;}
+  .info-links{display:flex; gap:8px; flex-shrink:0; margin-top:2px;}
+  .info-btn{background:var(--panel2); color:var(--text); border:1px solid var(--border);
+    border-radius:6px; padding:7px 14px; font-size:12.5px; cursor:pointer; font-weight:600;}
+  .info-btn:hover{background:#262c35;}
+  .info-btn.active{border-color:var(--accent); color:var(--accent2); background:#2a1418;}
+  .info-panel{max-height:0; overflow:hidden; background:var(--panel2); border-bottom:1px solid var(--border); transition:max-height .22s ease;}
+  .info-panel.open{max-height:70vh; overflow-y:auto;}
+  .info-content{display:none; padding:16px 28px; font-size:13px; line-height:1.7;}
+  .info-content.show{display:block;}
+  .info-content p{margin:0 0 10px;}
+  .info-content b{color:var(--accent2);}
+  .app{display:grid; grid-template-columns:320px 1fr; gap:18px; padding:18px 22px 40px; align-items:start;}
+  @media (max-width:1000px){ .app{grid-template-columns:1fr;} }
+  .panel{background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:16px 16px 18px;}
+  .panel h2{font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 12px; display:flex; align-items:center; gap:8px;}
+  .field{margin-bottom:14px;}
+  .field label{display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px; color:var(--text);}
+  input[type=text], input[type=number]{
+    width:100%; background:var(--panel2); color:var(--text); border:1px solid var(--border);
+    border-radius:6px; padding:7px 8px; font-size:13px; font-family:Consolas,monospace;
+  }
+  button.primary{width:100%; background:linear-gradient(180deg,#e13333,var(--accent)); color:#fff; border:none;
+    border-radius:8px; padding:10px 12px; font-size:13.5px; font-weight:600; cursor:pointer; letter-spacing:.02em;}
+  button.primary:hover{filter:brightness(1.08);}
+  button.ghost{background:var(--panel2); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:7px 10px; font-size:12px; cursor:pointer;}
+  button.ghost:hover{background:#262c35;}
+  button.ghost.active{border-color:var(--accent); background:#2a1418;}
+  .preset-row{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;}
+  .preset-row button{flex:1 1 auto;}
+  .cwrow{display:flex; align-items:center; gap:6px; margin-bottom:7px;}
+  .cwrow .tag{width:24px; flex-shrink:0; font-size:11.5px; color:var(--muted);}
+  .cwrow input{flex:1;}
+  .cwrow .ok{width:18px; flex-shrink:0; text-align:center; font-size:13px;}
+  .divider{height:1px;background:var(--border);margin:14px 0;}
+  .main-col{display:flex; flex-direction:column; gap:18px;}
+  .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px;}
+  .card{background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px 14px;}
+  .card .label{font-size:11px; text-transform:uppercase; color:var(--muted); letter-spacing:.06em;}
+  .card .value{font-size:22px; font-weight:700; margin-top:4px;}
+  .card .value.small{font-size:15px;}
+  .card.gain .value{color:var(--good);}
+  .card.water .value{color:var(--water);}
+  .card.warn .value{color:var(--warn);}
+  .section-title{font-size:14px; font-weight:600; margin:0 0 4px; color:var(--text); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;}
+  .section-title .hint{font-weight:400; font-size:11.5px; color:var(--muted);}
+  .tabbar{display:flex; gap:8px; margin-bottom:2px;}
+  .tabbar button{flex:1; padding:9px 6px; border-radius:8px 8px 0 0; border:1px solid var(--border); border-bottom:none; background:var(--panel2); color:var(--muted); font-weight:600; font-size:12.5px; cursor:pointer;}
+  .tabbar button.active{background:var(--panel); color:var(--text);}
+  .tabpanel{background:var(--panel); border:1px solid var(--border); border-radius:0 10px 10px 10px; padding:16px;}
+  .matgrid{display:inline-grid; gap:3px; margin:10px 0;}
+  .matcell{width:34px; height:34px; display:flex; align-items:center; justify-content:center; border-radius:5px; font-weight:700; font-size:13px; border:1px solid var(--border);}
+  .matcell.I{background:#122236; color:var(--water); border-color:var(--water-dark);}
+  .matcell.P{background:#2a1418; color:var(--accent2); border-color:var(--accent2);}
+  .matwrap{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+  .matlabel{font-size:12px; color:var(--muted); margin-top:6px;}
+  .eq-row{background:var(--panel2); border:1px solid var(--border); border-radius:6px; padding:8px 10px; font-size:12.5px; margin-bottom:6px; font-family:Consolas,monospace;}
+  .eq-row.bad{border-color:var(--accent2); color:var(--accent2);}
+  .eq-row.good{border-color:var(--good); color:var(--good);}
+  .info-box{background:var(--panel2); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:12.5px; line-height:1.8; margin:10px 0;}
+  table.results{width:100%; border-collapse:collapse; font-size:12px;}
+  table.results th, table.results td{padding:6px 8px; text-align:center; border-bottom:1px solid var(--border); font-family:Consolas,monospace;}
+  table.results thead th{color:var(--muted); font-weight:600; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; font-family:"Segoe UI",sans-serif;}
+  table.results tbody tr:hover{background:#1c212a;}
+  .posrow{display:flex; gap:6px; flex-wrap:wrap; margin:10px 0;}
+  .posbox{width:30px;}
+  .posbox .idx{font-size:9px; color:var(--muted); text-align:center;}
+  .posbox .cell{height:30px; border-radius:5px; border:1px solid var(--border); background:var(--panel2); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px;}
+  .posbox .cell.hl{outline:2px solid var(--warn); outline-offset:1px;}
+  footer{text-align:center; color:var(--muted); font-size:11.5px; padding:10px 0 26px;}
+  code{background:#00000055; padding:1px 5px; border-radius:4px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-main">
+    <h1>Generator &amp; Parity Check Matrix <span class="accent">Visualizer</span></h1>
+    <span class="sub">ECE 420 · Wireless Communications · NC State University</span>
+  </div>
+  <div class="info-links">
+    <button class="info-btn" data-target="background">Background ▾</button>
+    <button class="info-btn" data-target="description">Description ▾</button>
+  </div>
+</header>
+
+<div class="info-panel" id="infoPanel">
+  <div class="info-content" id="info-background">
+    <p><b>Background:</b> Linear block codes represent encoding and decoding as matrix arithmetic over GF(2) &mdash; the Galois Field with two elements {0,1}, where addition and subtraction are both the XOR (exclusive-or) operation. A generator matrix G, in systematic form G = [I<sub>k</sub> | P] (I<sub>k</sub> = k&times;k identity matrix, P = parity submatrix), maps a k-bit message m to an n-bit codeword via c = m&middot;G. The corresponding parity-check matrix H = [P<sup>T</sup> | I<sub>m</sub>] satisfies c&middot;H<sup>T</sup> = 0 for every valid codeword, and for a received (possibly corrupted) vector r, the syndrome s = r&middot;H<sup>T</sup> reveals whether &mdash; and where &mdash; an error occurred. This G/H machinery is the general linear-algebra framework underlying specific codes like Hamming codes.</p>
+  </div>
+  <div class="info-content" id="info-description">
+    <p><b>Description of This Web Application:</b> Enter your own set of basis codewords (or pick a preset), and the app derives the systematic generator matrix G and parity-check matrix H via Gaussian elimination over GF(2). Across three tabs you can inspect the matrices themselves, test whether an arbitrary bit string satisfies every parity-check equation (and enumerate all valid codewords for small codes), and encode a message, flip a bit, and watch syndrome decoding locate and correct the error. You will come away seeing exactly how G and H relate to each other, why row-reduction naturally produces a systematic form, and how syndrome decoding generalizes the idea behind Hamming codes to any linear block code.</p>
+  </div>
+</div>
+<script>
+(function(){
+  const panel=document.getElementById('infoPanel');
+  let openTarget=null;
+  document.querySelectorAll('.info-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const target=btn.dataset.target;
+      if(openTarget===target){
+        panel.classList.remove('open');
+        document.getElementById('info-'+target).classList.remove('show');
+        btn.classList.remove('active');
+        openTarget=null;
+      } else {
+        document.querySelectorAll('.info-content').forEach(c=>c.classList.remove('show'));
+        document.querySelectorAll('.info-btn').forEach(b=>b.classList.remove('active'));
+        document.getElementById('info-'+target).classList.add('show');
+        btn.classList.add('active');
+        panel.classList.add('open');
+        openTarget=target;
+      }
+    });
+  });
+})();
+</script>
+
+<div class="app">
+
+  <!-- ===================== CONTROLS ===================== -->
+  <div class="panel controls">
+    <h2>Presets</h2>
+    <div class="preset-row">
+      <button class="ghost active" data-preset="7,4">(7,4) Hamming</button>
+      <button class="ghost" data-preset="6,3">(6,3) Code</button>
+      <button class="ghost" data-preset="5,2">(5,2) Code</button>
+    </div>
+
+    <h2>Code Parameters</h2>
+    <div style="display:flex; gap:8px; margin-bottom:14px;">
+      <div class="field" style="margin-bottom:0;"><label>n (length)</label><input type="number" id="nInput" value="7" min="3" max="12"></div>
+      <div class="field" style="margin-bottom:0;"><label>k (message)</label><input type="number" id="kInput" value="4" min="1" max="8"></div>
+    </div>
+    <button class="ghost" id="applyNK" style="width:100%; margin-bottom:14px;">Apply n,k &amp; reset basis</button>
+
+    <h2>Basis Codewords (binary strings, length n)</h2>
+    <div id="cwRows"></div>
+
+    <div class="divider"></div>
+    <h2>Encode a Message</h2>
+    <div class="field"><label>Message bits (k bits)</label><input type="text" id="msgInput" value=""></div>
+    <button class="primary" id="encodeBtn">Encode c = m·G</button>
+
+    <div class="divider"></div>
+    <h2>Legend</h2>
+    <div style="font-size:11.5px; color:var(--muted); line-height:1.8;">
+      <div><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:#122236; border:1px solid var(--water-dark); vertical-align:middle; margin-right:6px;"></span>Identity block I</div>
+      <div><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:#2a1418; border:1px solid var(--accent2); vertical-align:middle; margin-right:6px;"></span>Parity submatrix P / P<sup>T</sup></div>
+    </div>
+  </div>
+
+  <!-- ===================== MAIN ===================== -->
+  <div class="main-col">
+
+    <div class="cards" id="summaryCards"></div>
+
+    <div>
+      <div class="tabbar">
+        <button class="active" data-tab="gen">Generator Matrix</button>
+        <button data-tab="parity">Parity Equations</button>
+        <button data-tab="err">Error Correction</button>
+      </div>
+
+      <div class="tabpanel" id="tab-gen">
+        <div class="section-title">Systematic Form G = [I<sub>k</sub> | P]<span class="hint">derived from your basis via Gaussian elimination over GF(2)</span></div>
+        <div id="genContent"></div>
+      </div>
+
+      <div class="tabpanel" id="tab-parity" style="display:none;">
+        <div class="section-title">Parity Check Equations<span class="hint">rows of H define c&middot;H<sup>T</sup> = 0</span></div>
+        <div id="parityContent"></div>
+      </div>
+
+      <div class="tabpanel" id="tab-err" style="display:none;">
+        <div class="section-title">Syndrome Error Correction<span class="hint">s = r&middot;H<sup>T</sup> points at the error column</span></div>
+        <div id="errContent"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<footer>All arithmetic is performed over GF(2): addition and subtraction are both XOR (&oplus;). Encoding: c = m&middot;G. Validity: c&middot;H<sup>T</sup> = 0. Syndrome: s = r&middot;H<sup>T</sup> matches the H-column of the error position.</footer>
+
+<script>
+(function(){
+"use strict";
+
+const PRESETS = {
+  '7,4': ['1000110','0100011','0010111','0001101'],
+  '6,3': ['100110','010101','001011'],
+  '5,2': ['10111','01101']
+};
+
+const state = { n:7, k:4, basis: PRESETS['7,4'].slice(), tab:'gen' };
+
+/* ---------------------------------------------------------------------
+   GF(2) linear algebra
+--------------------------------------------------------------------- */
+function xorRows(a,b){ return a.map((v,i)=>v^b[i]); }
+function toBits(str){ return str.split('').map(Number); }
+function dotGF2(a,b){ let x=0; for(let i=0;i<a.length;i++) x^=(a[i]&b[i]); return x; }
+function vecMatMulGF2(v, M){ // v: length k, M: k x n -> returns length n
+  const n=M[0].length; const out=new Array(n).fill(0);
+  for(let i=0;i<v.length;i++){ if(v[i]) for(let j=0;j<n;j++) out[j]^=M[i][j]; }
+  return out;
+}
+function columnOf(M, j){ return M.map(row=>row[j]); }
+function arraysEqual(a,b){ return a.length===b.length && a.every((v,i)=>v===b[i]); }
+
+/** Row-reduce k x n binary matrix so first k columns become identity (if possible). Returns {G, ok, msg}. */
+function toSystematicForm(basisRows, n, k){
+  let M = basisRows.map(r=>r.slice());
+  for(let col=0; col<k; col++){
+    let pivot=-1;
+    for(let row=col; row<k; row++){ if(M[row][col]===1){ pivot=row; break; } }
+    if(pivot===-1) return {ok:false, msg:`Columns 1..${k} are not linearly independent (no pivot for column ${col+1}). Choose a different basis.`};
+    if(pivot!==col){ const tmp=M[pivot]; M[pivot]=M[col]; M[col]=tmp; }
+    for(let row=0; row<k; row++){ if(row!==col && M[row][col]===1){ M[row]=xorRows(M[row],M[col]); } }
+  }
+  return {ok:true, G:M};
+}
+
+function buildH(G,n,k){
+  const m=n-k;
+  const P = G.map(row=>row.slice(k)); // k x m
+  const H = [];
+  for(let j=0;j<m;j++){
+    const row=new Array(n).fill(0);
+    for(let i=0;i<k;i++) row[i]=P[i][j];
+    row[k+j]=1;
+    H.push(row);
+  }
+  return H;
+}
+
+/* ---------------------------------------------------------------------
+   UI: basis rows
+--------------------------------------------------------------------- */
+function renderCwRows(){
+  const wrap=document.getElementById('cwRows'); wrap.innerHTML='';
+  for(let i=0;i<state.k;i++){
+    const row=document.createElement('div'); row.className='cwrow';
+    const val = state.basis[i]!==undefined ? state.basis[i] : ''.padEnd(state.n,'0');
+    row.innerHTML = `<div class="tag">c${i+1}:</div><input type="text" maxlength="${state.n}" value="${val}"><div class="ok"></div>`;
+    const input=row.querySelector('input'), ok=row.querySelector('.ok');
+    function validate(){
+      const v=input.value;
+      const valid = new RegExp(`^[01]{${state.n}}$`).test(v);
+      ok.innerHTML = valid ? '<span style="color:var(--good)">&#10003;</span>' : '<span style="color:var(--accent2)">&#10007;</span>';
+      state.basis[i]=v;
+      return valid;
+    }
+    input.addEventListener('input', ()=>{ validate(); renderAll(); });
+    validate();
+    wrap.appendChild(row);
+  }
+}
+
+document.querySelectorAll('.preset-row button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.preset-row button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const [n,k] = btn.dataset.preset.split(',').map(Number);
+    state.n=n; state.k=k; state.basis = PRESETS[btn.dataset.preset].slice();
+    document.getElementById('nInput').value=n; document.getElementById('kInput').value=k;
+    renderCwRows(); renderAll();
+  });
+});
+document.getElementById('applyNK').addEventListener('click', ()=>{
+  const n=+document.getElementById('nInput').value, k=+document.getElementById('kInput').value;
+  if(k>=n || k<1 || n>16){ alert('Require 1 <= k < n <= 16.'); return; }
+  state.n=n; state.k=k;
+  state.basis = Array.from({length:k},(_,i)=>{
+    let row=Array(n).fill(0); row[i]=1; for(let j=k;j<n;j++) row[j]=(i+j)%2;
+    return row.join('');
+  });
+  document.querySelectorAll('.preset-row button').forEach(b=>b.classList.remove('active'));
+  renderCwRows(); renderAll();
+});
+document.getElementById('encodeBtn').addEventListener('click', renderErrTab);
+
+/* ---------------------------------------------------------------------
+   Tabs
+--------------------------------------------------------------------- */
+document.querySelectorAll('.tabbar button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tabbar button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    state.tab = btn.dataset.tab;
+    ['gen','parity','err'].forEach(t=> document.getElementById('tab-'+t).style.display = (t===state.tab?'':'none'));
+  });
+});
+
+/* ---------------------------------------------------------------------
+   Matrix rendering
+--------------------------------------------------------------------- */
+function renderMatrix(container, M, kOrM, splitCol, title){
+  const rows=M.length, cols=M[0].length;
+  const wrap=document.createElement('div'); wrap.className='matwrap';
+  const grid=document.createElement('div'); grid.className='matgrid';
+  grid.style.gridTemplateColumns = `repeat(${cols}, 34px)`;
+  M.forEach((row,i)=>{
+    row.forEach((v,j)=>{
+      const cell=document.createElement('div');
+      cell.className='matcell '+(j<splitCol?'I':'P');
+      cell.textContent=v;
+      grid.appendChild(cell);
+    });
+  });
+  wrap.appendChild(grid);
+  container.appendChild(wrap);
+  if(title){ const t=document.createElement('div'); t.className='matlabel'; t.textContent=title; container.appendChild(t); }
+}
+
+function renderGenTab(){
+  const box=document.getElementById('genContent'); box.innerHTML='';
+  const basisRows = state.basis.map(toBits);
+  const {n,k}=state;
+  if(basisRows.some(r=>r.length!==n) || basisRows.length!==k){
+    box.innerHTML = `<div class="info-box" style="border-color:var(--accent2); color:var(--accent2)">Please enter ${k} valid binary codewords of length ${n}.</div>`;
+    return;
+  }
+  const {ok,msg,G} = toSystematicForm(basisRows,n,k);
+  if(!ok){ box.innerHTML = `<div class="info-box" style="border-color:var(--accent2); color:var(--accent2)">${msg}</div>`; return; }
+  const H = buildH(G,n,k);
+
+  const flex=document.createElement('div'); flex.style.display='flex'; flex.style.gap='30px'; flex.style.flexWrap='wrap';
+  const gCol=document.createElement('div');
+  gCol.innerHTML = `<div style="font-size:12px; color:var(--muted); margin-bottom:4px;">GENERATOR MATRIX G (${k}&times;${n})</div>`;
+  renderMatrix(gCol, G, k, k, 'G = [ Iₖ | P ]');
+  const hCol=document.createElement('div');
+  hCol.innerHTML = `<div style="font-size:12px; color:var(--muted); margin-bottom:4px;">PARITY-CHECK MATRIX H (${n-k}&times;${n})</div>`;
+  renderMatrix(hCol, H, n-k, k, 'H = [ Pᵀ | Iₘ ]');
+  flex.appendChild(gCol); flex.appendChild(hCol);
+  box.appendChild(flex);
+
+  const info=document.createElement('div'); info.className='info-box';
+  info.innerHTML = `<b>Key relationships</b><br>
+    Encoding: c = m&middot;G (message &rarr; codeword)<br>
+    Valid codeword check: c&middot;H<sup>T</sup> = 0<br>
+    Syndrome (error location): s = r&middot;H<sup>T</sup><br><br>
+    <b>GF(2) arithmetic:</b> 0&oplus;0=0, 0&oplus;1=1, 1&oplus;0=1, 1&oplus;1=0 (XOR). All row operations above used only XOR, which is why P+P=0 and G&middot;H<sup>T</sup>=0.`;
+  box.appendChild(info);
+
+  window._G = G; window._H = H;
+}
+
+function renderParityTab(){
+  const box=document.getElementById('parityContent'); box.innerHTML='';
+  if(!window._H){ box.innerHTML='<div class="info-box">Fix the basis first (see Generator Matrix tab).</div>'; return; }
+  const H = window._H, n=state.n, k=state.k, m=n-k;
+
+  const title=document.createElement('div'); title.style.marginBottom='8px'; title.style.fontSize='12.5px'; title.style.color='var(--muted)';
+  title.textContent='Each row of H gives one parity-check equation over the codeword bits c₁…c'+n+':';
+  box.appendChild(title);
+
+  H.forEach((row,i)=>{
+    const idxs=[]; row.forEach((v,j)=>{ if(v) idxs.push(j+1); });
+    const eq=document.createElement('div'); eq.className='eq-row';
+    eq.textContent = `p${i+1}: ` + idxs.map(j=>'c'+j).join(' ⊕ ') + ' = 0';
+    box.appendChild(eq);
+  });
+
+  const testWrap=document.createElement('div'); testWrap.style.marginTop='16px';
+  testWrap.innerHTML = `<div style="font-size:12px; color:var(--muted); margin-bottom:6px;">TEST A CODEWORD (length ${n})</div>
+    <input type="text" id="testCwInput" maxlength="${n}" value="${'0'.repeat(n)}" style="max-width:220px;">
+    <button class="ghost" id="testCwBtn" style="margin-left:8px;">Check</button>
+    <div id="testCwResult" style="margin-top:10px;"></div>`;
+  box.appendChild(testWrap);
+  document.getElementById('testCwBtn').addEventListener('click', ()=>{
+    const v = document.getElementById('testCwInput').value;
+    const res = document.getElementById('testCwResult');
+    if(!new RegExp(`^[01]{${n}}$`).test(v)){ res.innerHTML = `<span style="color:var(--accent2)">Enter exactly ${n} bits (0/1).</span>`; return; }
+    const c = toBits(v);
+    let allGood=true;
+    let html='';
+    H.forEach((row,i)=>{
+      const s = dotGF2(c,row);
+      if(s) allGood=false;
+      html += `<div class="eq-row ${s?'bad':'good'}">p${i+1} = ${s} ${s?'✗':'✓'}</div>`;
+    });
+    html += `<div class="info-box" style="margin-top:8px; ${allGood?'border-color:var(--good); color:var(--good)':'border-color:var(--accent2); color:var(--accent2)'}">${allGood?'Valid codeword — all parity checks satisfied.':'Not a valid codeword.'}</div>`;
+    res.innerHTML = html;
+  });
+
+  if(k<=6){
+    const allWrap=document.createElement('div'); allWrap.style.marginTop='16px';
+    allWrap.innerHTML = `<div style="font-size:12px; color:var(--muted); margin-bottom:6px;">ALL ${Math.pow(2,k)} VALID CODEWORDS</div>`;
+    const tbl=document.createElement('table'); tbl.className='results';
+    tbl.innerHTML='<thead><tr><th>Message m</th><th>Codeword c = m·G</th></tr></thead>';
+    const tbody=document.createElement('tbody');
+    for(let mnum=0; mnum<Math.pow(2,k); mnum++){
+      const m = mnum.toString(2).padStart(k,'0').split('').map(Number);
+      const c = vecMatMulGF2(m, window._G);
+      const tr=document.createElement('tr');
+      tr.innerHTML = `<td>${m.join('')}</td><td>${c.join('')}</td>`;
+      tbody.appendChild(tr);
+    }
+    tbl.appendChild(tbody); allWrap.appendChild(tbl); box.appendChild(allWrap);
+  }
+}
+
+function renderErrTab(){
+  const box=document.getElementById('errContent'); box.innerHTML='';
+  if(!window._G){ box.innerHTML='<div class="info-box">Fix the basis first (see Generator Matrix tab).</div>'; return; }
+  const G=window._G, H=window._H, n=state.n, k=state.k;
+
+  let msg = document.getElementById('msgInput').value;
+  if(!new RegExp(`^[01]{${k}}$`).test(msg)){ msg = '0'.repeat(k); document.getElementById('msgInput').value = msg; }
+  const m = toBits(msg);
+  const c = vecMatMulGF2(m, G);
+
+  const sec=document.createElement('div');
+  sec.innerHTML = `<div style="font-size:12px; color:var(--muted); margin-bottom:6px;">ENCODED CODEWORD c = m&middot;G</div>`;
+  box.appendChild(sec);
+  const posRow=document.createElement('div'); posRow.className='posrow';
+  c.forEach((v,i)=>{
+    const b=document.createElement('div'); b.className='posbox';
+    b.innerHTML = `<div class="idx">${i+1}</div><div class="cell">${v}</div>`;
+    posRow.appendChild(b);
+  });
+  box.appendChild(posRow);
+
+  const flipWrap=document.createElement('div'); flipWrap.style.marginTop='14px';
+  flipWrap.innerHTML = `<div style="font-size:12px; color:var(--muted); margin-bottom:6px;">FLIP A BIT TO SIMULATE A CHANNEL ERROR</div>
+    <select id="flipSel" style="max-width:220px; background:var(--panel2); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:7px 8px; font-size:13px;">
+      <option value="-1">No error</option>
+      ${c.map((v,i)=>`<option value="${i}">Position ${i+1}</option>`).join('')}
+    </select>`;
+  box.appendChild(flipWrap);
+
+  function updateDecode(){
+    const flipIdx = +document.getElementById('flipSel').value;
+    const r = c.slice(); if(flipIdx>=0) r[flipIdx]^=1;
+
+    const old = box.querySelector('.decode-area'); if(old) old.remove();
+    const area=document.createElement('div'); area.className='decode-area'; area.style.marginTop='14px';
+
+    let html = `<div style="font-size:12px; color:var(--muted); margin-bottom:6px;">RECEIVED VECTOR r</div>`;
+    html += `<div class="posrow">` + r.map((v,i)=>`<div class="posbox"><div class="idx">${i+1}</div><div class="cell${i===flipIdx?' hl':''}">${v}</div></div>`).join('') + `</div>`;
+
+    const syn = H.map(row=>dotGF2(r,row));
+    const synAllZero = syn.every(v=>v===0);
+    html += `<div class="info-box" style="margin-top:10px;">Syndrome s = r&middot;H<sup>T</sup> = [${syn.join(', ')}]</div>`;
+
+    if(synAllZero){
+      html += `<div class="info-box" style="border-color:var(--good); color:var(--good)">No error detected — received vector is a valid codeword.</div>`;
+    } else {
+      let errPos=-1;
+      for(let j=0;j<n;j++){ if(arraysEqual(columnOf(H,j), syn)){ errPos=j; break; } }
+      if(errPos>=0){
+        const corrected=r.slice(); corrected[errPos]^=1;
+        html += `<div class="info-box" style="border-color:var(--warn); color:var(--warn)">Syndrome matches column ${errPos+1} of H &rarr; single-bit error at position ${errPos+1}.</div>`;
+        html += `<div style="font-size:12px; color:var(--muted); margin:8px 0 6px;">CORRECTED CODEWORD</div>`;
+        html += `<div class="posrow">` + corrected.map((v,i)=>`<div class="posbox"><div class="idx">${i+1}</div><div class="cell${i===errPos?' hl':''}" style="border-color:var(--good);">${v}</div></div>`).join('') + `</div>`;
+        html += `<div style="margin-top:6px; color:${corrected.join('')===c.join('')?'var(--good)':'var(--accent2)'}">${corrected.join('')===c.join('')?'✓ matches original transmitted codeword':'✗ does not match original'}</div>`;
+      } else {
+        html += `<div class="info-box" style="border-color:var(--accent2); color:var(--accent2)">Syndrome does not match any single column of H — likely a multi-bit error beyond this code's correction capability.</div>`;
+      }
+    }
+    area.innerHTML = html;
+    box.appendChild(area);
+  }
+  document.getElementById('flipSel').addEventListener('change', updateDecode);
+  updateDecode();
+}
+
+/* ---------------------------------------------------------------------
+   Cards + init
+--------------------------------------------------------------------- */
+function renderCards(){
+  const cards=document.getElementById('summaryCards'); cards.innerHTML='';
+  const {n,k}=state;
+  [
+    {label:'Length n', value:n, cls:''},
+    {label:'Message bits k', value:k, cls:'water'},
+    {label:'Parity bits m=n-k', value:n-k, cls:'warn'},
+    {label:'Code rate k/n', value:(k/n).toFixed(3), cls:'gain'},
+  ].forEach(it=>{
+    const c=document.createElement('div'); c.className='card '+it.cls;
+    c.innerHTML=`<div class="label">${it.label}</div><div class="value">${it.value}</div>`;
+    cards.appendChild(c);
+  });
+}
+
+function renderAll(){
+  renderCards();
+  renderGenTab();
+  renderParityTab();
+  renderErrTab();
+}
+
+renderCwRows();
+document.getElementById('msgInput').value = '1'.padEnd(state.k,'0');
+renderAll();
+
+})();
+</script>
+</body>
+</html>
